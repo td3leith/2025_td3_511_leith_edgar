@@ -28,40 +28,43 @@ set(PICO_BOARD pico CACHE STRING "Board type")
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
 
-project(fuente_pidV1 C CXX ASM)
+project(firmware C CXX ASM)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-# Define tu EJECUTABLE PRINCIPAL
-add_executable(fuente_pidV1
-    fuente_pidV1.c
-    src/lcd.c
+# Add external FreeRTOS library
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../freertos ${CMAKE_BINARY_DIR}/freertos)
+# Añadir la subcarpeta donde está la biblioteca LCD
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lcd ${CMAKE_BINARY_DIR}/lcd)
+# Add executable. Default name is the project name, version 0.1
+add_executable(firmware firmware.c )
+
+pico_set_program_name(firmware "firmware")
+pico_set_program_version(firmware "0.1")
+
+# Modify the below lines to enable/disable output over UART/USB
+pico_enable_stdio_uart(firmware 1)
+pico_enable_stdio_usb(firmware 1)
+
+# Add the standard library to the build
+target_link_libraries(firmware
+        pico_stdlib
+        freertos
+        hardware_adc
+        hardware_i2c
+        hardware_pwm
+        lcd)
+
+# Add the standard include files to the build
+target_include_directories(firmware PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${PICO_SDK_PATH}/src/common/pico_base_headers/include
+        ${PICO_SDK_PATH}/src/common/pico_stdlib_headers/include
+        ${PICO_SDK_PATH}/src/rp2_common/hardware_lib/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../lcd/include # <-- Directorio para lcd.h
+
 )
 
-# Configuración para el EJECUTABLE PRINCIPAL
-pico_set_program_name(fuente_pidV1 "fuente_pidV1")
-pico_set_program_version(fuente_pidV1 "0.1")
+pico_add_extra_outputs(firmware)
 
-# Habilitar salida sobre UART y USB
-pico_enable_stdio_uart(fuente_pidV1 1)
-pico_enable_stdio_usb(fuente_pidV1 1)
-
-# Enlaza las LIBRERIAS DEL SDK necesarias al ejecutable
-target_link_libraries(fuente_pidV1
-    pico_stdlib
-    hardware_i2c
-    hardware_adc
-    hardware_pwm
-)
-
-# Añade las rutas de inclusión para el EJECUTABLE PRINCIPAL
-target_include_directories(fuente_pidV1 PUBLIC
-    ${PICO_SDK_PATH}/src/common/pico_base_headers/include
-    ${PICO_SDK_PATH}/src/common/pico_stdlib_headers/include
-    ${PICO_SDK_PATH}/src/rp2_common/hardware_lib/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-# Genera los archivos de salida .uf2
-pico_add_extra_outputs(fuente_pidV1)
