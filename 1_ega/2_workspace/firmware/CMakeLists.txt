@@ -15,15 +15,15 @@ if(WIN32)
 else()
     set(USERHOME $ENV{HOME})
 endif()
-set(sdkVersion 2.1.1)
+set(sdkVersion 2.2.0)
 set(toolchainVersion 14_2_Rel1)
-set(picotoolVersion 2.1.1)
+set(picotoolVersion 2.2.0-a4)
 set(picoVscode ${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
 if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-set(PICO_BOARD pico CACHE STRING "Board type")
+set(PICO_BOARD pico2 CACHE STRING "Board type")
 
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
@@ -33,11 +33,13 @@ project(firmware C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-# Add external FreeRTOS library
+
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../freertos ${CMAKE_BINARY_DIR}/freertos)
 # Añadir la subcarpeta donde está la biblioteca LCD
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lcd ${CMAKE_BINARY_DIR}/lcd)
 # Add executable. Default name is the project name, version 0.1
+
+
 add_executable(firmware firmware.c )
 
 pico_set_program_name(firmware "firmware")
@@ -55,6 +57,7 @@ target_link_libraries(firmware
         hardware_i2c
         hardware_pwm
         lcd)
+        
 
 # Add the standard include files to the build
 target_include_directories(firmware PRIVATE
@@ -63,7 +66,6 @@ target_include_directories(firmware PRIVATE
         ${PICO_SDK_PATH}/src/common/pico_stdlib_headers/include
         ${PICO_SDK_PATH}/src/rp2_common/hardware_lib/include
         ${CMAKE_CURRENT_SOURCE_DIR}/../lcd/include # <-- Directorio para lcd.h
-
 )
 
 pico_add_extra_outputs(firmware)
