@@ -1,4 +1,4 @@
-
+//version depurada de funciones que no se utilizaban -12feb2026
 
 #include "pico/stdlib.h"
 #include "hardware/pwm.h"
@@ -17,7 +17,6 @@
 /*===============================================DEFINICIONES====================================================================*/
 //===============================================DEFINICIONES PARA EL PWM
 #define PWM_PIN     22
-#define POT_PIN     26
 #define VOUT_PIN    27
 #define IOUT_PIN    28
 #define LED_PIN     25
@@ -40,12 +39,6 @@
 #define D3          11
 #define Rsensado    1
 #define GAIN_OPAM   10
-//===============================================CONFIGURACION DEL UART0
-#define TX_UART_0   0
-#define RX_UART_0   1
-#define BAUD_RATE   115200
-#define ID_UART     uart0 
-//===============================================CONFIGURACION UART0==============================================================
 
 /*===============================================VARIABLES DEL CODIGO============================================================*/
 static uint32_t pwm_wrap;
@@ -66,16 +59,7 @@ QueueHandle_t duty_queue; //Envia datos desde task_configuracion a task_lcd_disp
 QueueHandle_t queue_control; //Envia datos desde task_configuracion a task_pwm_control
 QueueHandle_t queue_pwm; //Envia datos desde task_pwm_contro a task_lcd_display
 /*===============================================FUNCIONES DEL CODIGO============================================================*/
-//===============================================LECTURA DEL ADC0 PARA AJURTAR EL DUTY DEL SETPOINT===============================
-float read_potentiometer() 
-{
-    adc_select_input(0);
-    uint16_t raw = adc_read();
-    float duty = DUTY_MIN + ((float)raw / 4095.0f) * (DUTY_MAX - DUTY_MIN);
-    if (duty < DUTY_MIN) duty = DUTY_MIN;
-    if (duty > DUTY_MAX) duty = DUTY_MAX;
-    return duty;
-}
+
 //===============================================CONVIERTE TENSION (12.0 - 24.0) A NIVEL DE PWM (BASADO EN CICLO 58% - 81%)
 uint32_t calcular_nivel_pwm(float v_deseado, dato_t *aux) 
 {
@@ -132,54 +116,6 @@ float read_output_current()
     return corriente_ma / 1000.0f;
 }
 /*===============================================TAREA DE FREERTOS===============================================================*/
-//===============================================CONFIGURA EL SETPOINR POR UART==================================================
-void task_uart_control(void *pv) 
-{
-    char buffer[32];
-    int idx = 0;
-    dato_t comando_uart;
-
-    while (1) {
-        if (uart_is_readable(ID_UART)) 
-        {
-            char c = uart_getc(ID_UART);
-            
-            // Si no es fin de línea, guardar en buffer
-            if (c != '\n' && c != '\r' && idx < 31) 
-            {
-                buffer[idx++] = c;
-            } 
-            else if (idx > 0) 
-            {
-                buffer[idx] = '\0'; // Terminar string
-                float nuevo_setpoint = atof(buffer); // Convertir texto a float
-                idx = 0; // Reiniciar buffer
-
-                // Validar rango de seguridad
-                if (nuevo_setpoint >= 12.0f && nuevo_setpoint <= 24.0f) 
-                {
-                    comando_uart.valor = nuevo_setpoint;
-                    calcular_nivel_pwm(comando_uart.valor, &comando_uart);
-                    comando_uart.hoja = 1; //No muestro mientras configuro el seteo
-                    comando_uart.porcentaje_pwm = 70.0f; // Valor inicial aproximado
-                    printf("Valor recibido por UART: %.2f\n",comando_uart.valor);
-                    // Enviar a la cola existente
-                    xQueueOverwrite(duty_queue, &comando_uart);
-                    xQueueOverwrite(queue_control, &comando_uart);
-                    
-                    uart_puts(ID_UART, "OK: Setpoint actualizado\n");
-                } 
-                else 
-                {
-                    uart_puts(ID_UART, "Error: Valor fuera de rango (12-24V)\n");
-                    printf("No hay datos\n");
-                }
-            }
-        }
-        printf("No hay datos\n");
-        vTaskDelay(pdMS_TO_TICKS(50)); // No saturar la CPU
-    }
-}
 //===============================================CONFIGURA EL SETPOINT===========================================================
 void task_configuracion(void *pv) 
 {
@@ -192,8 +128,6 @@ void task_configuracion(void *pv)
 
     while (1) 
     {
-        float duty = read_potentiometer();
-        //printf("Lectura del potenciometro: %.2f\n",duty);
         // Enviamos siempre el duty sin umbral para que se actualice
         if(gpio_get(D1) == 0)
         {
@@ -394,10 +328,6 @@ int main()
 {
     stdio_init_all();
     sleep_ms(1500);
-    //Configuracion de UART0
-    uart_init(ID_UART, BAUD_RATE);
-    gpio_set_function(TX_UART_0, GPIO_FUNC_UART);
-    gpio_set_function(RX_UART_0, GPIO_FUNC_UART);
     //Configuracion de I2C0
     i2c_init(I2C_PORT, 100000);
     gpio_set_function(I2C_SDA, GPIO_FUNC_I2C);
@@ -422,7 +352,6 @@ int main()
     pwm_set_chan_level(slice_num, channel, init_level);
     //Configuracion del ADCs
     adc_init();
-    adc_gpio_init(POT_PIN); //leo el setpoint
     adc_gpio_init(VOUT_PIN); //leo la tension de salida ADC1
     adc_gpio_init(IOUT_PIN); //leo la corriente de salida 
     //Configuro el boton de ok
